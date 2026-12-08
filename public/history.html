@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analysis History — Skills Check</title>
+  <link rel="stylesheet" href="css/ats-analysis.css">
+  <link rel="stylesheet" href="css/light-theme.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/common.css">
+</head>
+
+<body>
+  <script src="css/settings-loader.js"></script>
+  <script src="css/app-shell.js"></script>
+
+  <div class="layout">
+    <aside class="sidebar animate-slideInLeft"></aside>
+
+    <main class="main">
+      <div class="page-header-row">
+        <div>
+          <h1 class="animate-fadeInDown">🗂 Analysis History</h1>
+          <p class="subtitle animate-fadeIn delay-1" style="margin-bottom:0;">
+            View, reopen, export, or delete your saved resume analyses
+          </p>
+        </div>
+        <div class="page-actions">
+          <a href="page.html" class="btn-primary">📄 Analyze New Resume</a>
+        </div>
+      </div>
+
+      <div id="loading" style="text-align:center; padding:40px; color:#8fd0ff;">
+        <div class="spinner"></div>
+        <p style="margin-top:10px;">⏳ Loading history...</p>
+      </div>
+
+      <div id="authPrompt" class="empty-state" style="display:none;">
+        <h3>Sign In to Save &amp; View History</h3>
+        <p>Create an account or log in to store your resume analyses persistently, compare progress over time, and download past PDF reports.</p>
+        <a href="auth.html" class="btn-primary">Sign In / Register</a>
+      </div>
+
+      <div id="content" style="display:none;">
+        <div id="claimBanner" class="notice-banner" style="display:none;"></div>
+        <div class="card">
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Resume File</th>
+                  <th>Target Role</th>
+                  <th>ATS Est.</th>
+                  <th>JD Match</th>
+                  <th>Date (UTC)</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="historyTable"></tbody>
+            </table>
+          </div>
+          <p id="emptyHistory" class="muted" style="display:none; padding:20px 0; text-align:center;">
+            No saved analyses yet. Upload a resume while signed in to save it here.
+          </p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    async function loadHistory() {
+      const loading = document.getElementById("loading");
+      const authPrompt = document.getElementById("authPrompt");
+      const content = document.getElementById("content");
+
+      try {
+        const res = await fetch("/api/history", { credentials: "same-origin" });
+        if (res.status === 401) {
+          loading.style.display = "none";
+          authPrompt.style.display = "block";
+          return;
+        }
+        const data = await res.json();
+        loading.style.display = "none";
+        content.style.display = "block";
+
+        const activeId = localStorage.getItem("session_id");
+        const history = data.history || [];
+        const tbody = document.getElementById("historyTable");
+        const emptyMsg = document.getElementById("emptyHistory");
+        tbody.innerHTML = "";
+
+        // Offer claiming an active guest session if not already in user's history
+        if (activeId && !history.some((h) => h.id === activeId)) {
+          const claimBanner = document.getElementById("claimBanner");
+          claimBanner.style.display = "flex";
+          claimBanner.style.justifyContent = "space-between";
+          claimBanner.style.alignItems = "center";
+          claimBanner.style.flexWrap = "wrap";
+          claimBanner.style.gap = "10px";
+          claimBanner.innerHTML = `
+            <span>You have an unsaved analysis in this browser session.</span>
+            <button type="button" class="btn-sm" onclick="claimCurrentSession('${escapeHtml(activeId)}')">Save Current Analysis to My History</button>
+          `;
+        }
+
+        if (!history.length) {
+          emptyMsg.style.display = "block";
+          return;
+        }
+        emptyMsg.style.display = "none";
+
+        history.forEach((item) => {
+          const tr = document.createElement("tr");
+          const jdCell = item.jd_match_score !== null && item.jd_match_score !== undefined
+            ? `${item.jd_match_score}%`
+            : "—";
+          const dateStr = (item.created_at || "").slice(0, 16).replace("T", " ");
+
+          tr.innerHTML = `
+            <td><b>${escapeHtml(item.filename)}</b> <span class="muted">(${escapeHtml(item.file_type)})</span></td>
+            <td>${escapeHtml(item.job_role)}</td>
+            <td class="${item.ats_score >= 70 ? "green" : (item.ats_score >= 50 ? "yellow" : "red")}">${item.ats_score}%</td>
+            <td>${escapeHtml(jdCell)}</td>
+            <td class="muted">${escapeHtml(dateStr)}</td>
+            <td>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn-sm" onclick="openAnalysis('${escapeHtml(item.id)}')">Open</button>
+                <a class="btn-sm" href="/api/report/pdf?session_id=${encodeURIComponent(item.id)}">PDF</a>
+                <button type="button" class="btn-sm" style="background:rgba(255,92,92,0.25);" onclick="deleteAnalysis('${escapeHtml(item.id)}')">Delete</button>
+              </div>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (e) {
+        loading.style.display = "none";
+        authPrompt.style.display = "block";
+      }
+    }
+
+    function openAnalysis(id) {
+      localStorage.setItem("session_id", id);
+      window.location.href = "page3.html";
+    }
+
+    async function claimCurrentSession(sessionId) {
+      const res = await fetch("/api/history/claim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ session_id: sessionId })
+      });
+      if (res.ok) {
+        document.getElementById("claimBanner").style.display = "none";
+        loadHistory();
+      }
+    }
+
+    async function deleteAnalysis(id) {
+      if (!confirm("Delete this saved analysis permanently?")) return;
+      const res = await fetch(`/api/history/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        credentials: "same-origin"
+      });
+      if (res.ok) {
+        if (localStorage.getItem("session_id") === id) {
+          localStorage.removeItem("session_id");
+        }
+        loadHistory();
+      }
+    }
+
+    loadHistory();
+  </script>
+</body>
+
+</html>

@@ -3,43 +3,45 @@
 
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Learning Roadmap</title>
   <link rel="stylesheet" href="css/learning-roadmap.css">
   <link rel="stylesheet" href="css/light-theme.css">
   <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/common.css">
 </head>
 
 <body>
   <script src="css/settings-loader.js"></script>
+  <script src="css/app-shell.js"></script>
 
   <div class="layout">
 
-    <!-- SIDEBAR -->
-    <aside class="sidebar animate-slideInLeft">
-      <h2>Career AI</h2>
-      <ul>
-        <li><a href="page.html">📄 Upload Resume</a></li>
-        <li><a href="resume-summary.html">📑 Resume Summary</a></li>
-        <li><a href="ats-analysis.html">🧾 ATS Analysis</a></li>
-        <li><a href="recommended-job-role.html">💼 Recommended Job Role</a></li>
-        <li><a href="suggested-courses.html">📚 Suggested Courses</a></li>
-        <li class="active"><a href="learning-roadmap.html">🚀 Learning Roadmap</a></li>
-        <li><a href="settings.html">⚙ Settings</a></li>
-      </ul>
-    </aside>
+    <!-- Sidebar -->
+    <aside class="sidebar animate-slideInLeft"></aside>
 
     <!-- MAIN CONTENT -->
     <main class="main">
 
-      <h1 class="animate-fadeInDown">🚀 Learning Roadmap</h1>
-      <p class="subtitle animate-fadeIn delay-1">90-Day Plan for Career Advancements</p>
+      <div class="page-header-row">
+        <div>
+          <h1 class="animate-fadeInDown">🚀 Personalized Learning Roadmap</h1>
+          <p class="subtitle animate-fadeIn delay-1" style="margin-bottom:0;">
+            Beginner, Intermediate, and Advanced progression tailored to your skill gaps
+          </p>
+        </div>
+        <div class="page-actions" id="roadmapActions" style="display:none;">
+          <a href="suggested-courses.html" class="btn-secondary">📚 All Courses</a>
+          <button type="button" class="btn-primary" onclick="downloadPdfReport()">⬇ Download PDF Report</button>
+        </div>
+      </div>
 
       <div id="loading" style="text-align:center; padding:40px; color:#8fd0ff;">
         <div class="spinner"></div>
         <p style="margin-top:10px;">⏳ Loading roadmap...</p>
       </div>
 
-      <div class="roadmap" id="content" style="display:none;"></div>
+      <div class="roadmap" id="content" style="display:none; align-items:stretch;"></div>
 
     </main>
 
@@ -58,71 +60,84 @@
       return "red-text";
     }
 
-    function renderPhase(phase) {
+    function renderStage(stage) {
       let itemsHtml = "";
-      phase.items.forEach(item => {
+      (stage.items || []).forEach((item) => {
         const icon = item.status === "done" ? "✔" : "☐";
         const cls = item.status === "done" ? "check" : "";
         const color = getProgressColor(item.progress);
         const textColor = getTextColor(item.progress);
+        const courseUrl = encodeURI(item.url || "#");
+        const docsUrl = encodeURI(item.docs_url || item.url || "#");
 
         itemsHtml += `
-      <p class="${cls}">${icon} ${item.skill} <span class="right ${textColor}">${item.progress}%</span></p>
-      <div class="progress ${color}">
-        <div class="fill" style="width:${item.progress}%"></div>
-      </div>
-    `;
+          <div style="margin-bottom:14px;">
+            <p class="${cls}">${icon} <b>${escapeHtml(item.skill)}</b> <span class="right ${textColor}">${item.progress}%</span></p>
+            <div class="progress ${color}">
+              <div class="fill" style="width:${item.progress}%"></div>
+            </div>
+            <div style="font-size:12px; margin-top:4px; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+              <a href="${courseUrl}" target="_blank" rel="noopener" style="color:#8fd0ff; text-decoration:none;">
+                📚 ${escapeHtml(item.resource_title || "Course")} (${escapeHtml(item.platform || "Resource")})
+              </a>
+              <a href="${docsUrl}" target="_blank" rel="noopener" style="color:#94a3b8; text-decoration:none;">Docs ↗</a>
+            </div>
+          </div>
+        `;
       });
 
-      const overallColor = getProgressColor(phase.overall_progress);
-      const overallTextColor = getTextColor(phase.overall_progress);
+      const overallColor = getProgressColor(stage.overall_progress);
+      const overallTextColor = getTextColor(stage.overall_progress);
 
       return `
-    <div class="card">
-      <h2>${phase.title}</h2>
-      <h3>${phase.subtitle}</h3>
-      ${itemsHtml}
-      <div class="progress ${overallColor}" style="margin-top:12px;">
-        <div class="fill" style="width:${phase.overall_progress}%"></div>
-      </div>
-      <p class="percent ${overallTextColor}">Overall: ${phase.overall_progress}%</p>
-    </div>
-  `;
+        <div class="card" style="flex:1; min-width:260px;">
+          <h2>${escapeHtml(stage.title)}</h2>
+          <h3>${escapeHtml(stage.subtitle)}</h3>
+          ${itemsHtml}
+          <div class="progress ${overallColor}" style="margin-top:12px;">
+            <div class="fill" style="width:${stage.overall_progress}%"></div>
+          </div>
+          <p class="percent ${overallTextColor}">Stage Readiness: ${stage.overall_progress}%</p>
+        </div>
+      `;
     }
 
     async function loadData() {
+      const loadingEl = document.getElementById("loading");
       const sessionId = localStorage.getItem("session_id");
       if (!sessionId) {
-        document.getElementById("loading").textContent = "⚠ No resume uploaded. Please upload first.";
+        renderEmptyState(loadingEl, "No Resume Uploaded", "Upload a resume first to generate your Beginner, Intermediate, and Advanced learning roadmap.");
         return;
       }
 
       try {
-        const res = await fetch(`/api/learning-roadmap?session_id=${sessionId}`);
+        const res = await fetch(`/api/learning-roadmap?session_id=${encodeURIComponent(sessionId)}`, {
+          credentials: "same-origin"
+        });
         const data = await res.json();
 
-        if (data.error) {
-          document.getElementById("loading").textContent = "⚠ " + data.error;
+        if (!res.ok || data.error) {
+          renderEmptyState(loadingEl, "Session Unavailable", data.error || "Please upload a resume to view your roadmap.");
           return;
         }
 
+        document.getElementById("roadmapActions").style.display = "flex";
         const content = document.getElementById("content");
-        let html = "";
+        const beginner = data.beginner || data.phase_1;
+        const intermediate = data.intermediate || data.phase_2;
+        const advanced = data.advanced || data.phase_3;
 
-        html += renderPhase(data.phase_1);
-        html += '<div class="arrow">➜</div>';
-        html += renderPhase(data.phase_2);
-        html += '<div class="arrow">➜</div>';
-        html += renderPhase(data.phase_3);
+        content.innerHTML =
+          renderStage(beginner) +
+          '<div class="arrow" style="align-self:center;">➜</div>' +
+          renderStage(intermediate) +
+          '<div class="arrow" style="align-self:center;">➜</div>' +
+          renderStage(advanced);
 
-        content.innerHTML = html;
-
-        // Show content
-        document.getElementById("loading").style.display = "none";
+        loadingEl.style.display = "none";
         content.style.display = "";
-
       } catch (err) {
-        document.getElementById("loading").textContent = "⚠ Failed to load data. Check server connection.";
+        renderEmptyState(loadingEl, "Connection Error", "Failed to load learning roadmap.");
       }
     }
 

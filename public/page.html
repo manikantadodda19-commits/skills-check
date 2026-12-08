@@ -3,30 +3,119 @@
 
 <head>
   <meta charset="UTF-8">
-  <title>Resume Skill Gap Analyzer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resume Skill Gap Analyzer — Skills Check</title>
   <link rel="stylesheet" href="css/style1.css">
   <link rel="stylesheet" href="css/light-theme.css">
   <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/common.css">
+  <style>
+    .top-nav-links {
+      position: absolute;
+      top: 18px;
+      right: 24px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .page {
+      min-height: 100vh;
+      height: auto;
+      padding: 72px 16px 40px;
+    }
+    .upload-card {
+      width: min(560px, 95vw);
+      text-align: left;
+    }
+    .upload-card h2 {
+      text-align: center;
+    }
+    .field-label {
+      display: block;
+      font-size: 13px;
+      color: #c7d2e4;
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    .jd-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: transparent;
+      border: 1px dashed #3a5a93;
+      color: #8fd0ff;
+      padding: 8px 12px;
+      font-size: 13px;
+      width: auto;
+      margin-bottom: 14px;
+    }
+    .jd-panel {
+      display: none;
+      margin-bottom: 14px;
+      padding: 12px;
+      border-radius: 10px;
+      background: rgba(10, 24, 51, 0.55);
+      border: 1px solid rgba(95, 168, 255, 0.25);
+    }
+    .jd-panel.open {
+      display: block;
+    }
+    .jd-panel textarea {
+      width: 100%;
+      min-height: 96px;
+      resize: vertical;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #243a63;
+      background: #0e1e3c;
+      color: #ffffff;
+      font-size: 13.5px;
+      margin-bottom: 10px;
+    }
+    body.light-mode .field-label {
+      color: #374151;
+    }
+    body.light-mode .jd-panel {
+      background: #eef2f7;
+    }
+    body.light-mode .jd-panel textarea {
+      background: #ffffff;
+      color: #1a1a2e;
+      border-color: #cbd5e1;
+    }
+    body.light-mode .jd-toggle {
+      color: #1b73e8;
+      background: transparent !important;
+      border-color: #93c5fd;
+    }
+  </style>
 </head>
 
 <body>
   <script src="css/settings-loader.js"></script>
 
+  <div class="top-nav-links" id="topAuthLinks">
+    <a href="page3.html" class="btn-sm">📊 Dashboard</a>
+    <a href="history.html" class="btn-sm">🗂 History</a>
+    <a href="auth.html" class="btn-sm" id="authLinkBtn">Sign In / Register</a>
+  </div>
+
   <div class="page">
 
     <h1 class="animate-fadeInDown">Resume Skill Gap Analyzer</h1>
     <p class="subtitle animate-fadeIn delay-1">
-      Upload your resume to analyze your career readiness.
+      Upload your resume to analyze ATS readiness, NLP similarity, and skill gaps.
     </p>
 
     <div class="upload-card animate-fadeInUp delay-2">
 
       <h2>Upload Your Resume</h2>
 
-      <!-- Resume Upload -->
-      <input type="file" id="resumeFile" accept=".pdf,.doc,.docx">
+      <label class="field-label" for="resumeFile">Resume File (PDF or DOCX, max 5 MB)</label>
+      <input type="file" id="resumeFile" accept=".pdf,.docx">
 
-      <!-- Job Role Selection -->
+      <label class="field-label" for="jobRole">Target Job Role</label>
       <select id="jobRole">
         <option value="">Select Target Job Role</option>
         <option>AI / ML Engineer</option>
@@ -36,19 +125,37 @@
         <option>Data Analyst</option>
       </select>
 
+      <button type="button" class="jd-toggle" onclick="toggleJdPanel()">
+        🎯 + Optional: Add Job Description for Targeted Matching
+      </button>
+
+      <div class="jd-panel" id="jdPanel">
+        <label class="field-label" for="jobDescription">Paste Job Description (Optional)</label>
+        <textarea id="jobDescription" placeholder="Paste the job posting description here to compute TF-IDF, semantic similarity, and JD skill gaps..."></textarea>
+        <label class="field-label" for="jdFile">Or Upload JD File (.txt, .pdf, .docx)</label>
+        <input type="file" id="jdFile" accept=".txt,.pdf,.docx" style="margin-bottom:4px;">
+      </div>
+
       <p class="formats">
-        Supported formats: PDF, DOC, DOCX
+        Supported resume formats: <b>PDF, DOCX</b> (text-based files; max 5 MB)
       </p>
 
-      <p id="warning" class="warning-text"></p>
+      <p id="autoHint" class="formats" style="display:none; color:#8fd0ff; margin-top:-12px;">
+        ⚡ Auto Resume Analysis is enabled in Settings.
+      </p>
+
+      <p id="warning" class="warning-text" role="alert"></p>
 
       <button id="uploadBtn" class="hover-glow ripple" onclick="validateAndUpload()">
         Next → Skill Analysis
       </button>
 
-      <div id="loading" style="display:none; text-align:center; margin-top:10px;">
+      <div id="loading" style="display:none; text-align:center; margin-top:14px;">
         <div class="spinner"></div>
-        <p style="color:#8fd0ff; margin-top:10px;">⏳ Analyzing your resume...</p>
+        <p style="color:#8fd0ff; margin-top:10px;">⏳ Parsing resume &amp; running NLP analysis...</p>
+        <div class="progress-bar" style="margin-top:10px;">
+          <div class="progress-fill" id="uploadProgressBar" style="width:35%;"></div>
+        </div>
       </div>
 
     </div>
@@ -56,12 +163,46 @@
   </div>
 
   <script>
+    function toggleJdPanel() {
+      document.getElementById("jdPanel").classList.toggle("open");
+    }
+
+    // Update top auth link if logged in
+    fetch("/api/auth/me", { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && d.authenticated && d.user) {
+          const btn = document.getElementById("authLinkBtn");
+          btn.textContent = "👤 " + d.user.name;
+          btn.href = "history.html";
+        }
+      })
+      .catch(() => {});
+
+    // Auto-Analysis behavior (functional setting)
+    const savedSettings = JSON.parse(localStorage.getItem("settings") || "{}");
+    if (savedSettings.autoAnalysis === true) {
+      document.getElementById("autoHint").style.display = "block";
+      const maybeAutoRun = () => {
+        const fileInput = document.getElementById("resumeFile");
+        const jobRole = document.getElementById("jobRole");
+        if (fileInput.files.length && jobRole.value) {
+          validateAndUpload();
+        }
+      };
+      document.getElementById("resumeFile").addEventListener("change", maybeAutoRun);
+      document.getElementById("jobRole").addEventListener("change", maybeAutoRun);
+    }
+
     async function validateAndUpload() {
       const fileInput = document.getElementById("resumeFile");
       const jobRole = document.getElementById("jobRole");
+      const jdText = document.getElementById("jobDescription");
+      const jdFile = document.getElementById("jdFile");
       const warning = document.getElementById("warning");
       const loading = document.getElementById("loading");
       const btn = document.getElementById("uploadBtn");
+      const bar = document.getElementById("uploadProgressBar");
 
       warning.textContent = "";
 
@@ -76,46 +217,56 @@
       }
 
       const file = fileInput.files[0];
-      const allowedTypes = [
-        "application/pdf",
-        "application/msword",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-      ];
-
-      if (!allowedTypes.includes(file.type)) {
-        warning.textContent = "⚠ Only PDF, DOC, DOCX formats allowed.";
+      const ext = file.name.split(".").pop().toLowerCase();
+      if (!["pdf", "docx"].includes(ext)) {
+        warning.textContent = ext === "doc"
+          ? "⚠ Legacy .doc files are not supported. Please convert to .docx or .pdf."
+          : "⚠ Only PDF and DOCX resume formats are supported.";
         fileInput.value = "";
         return;
       }
 
-      // Show loading, disable button
+      if (file.size === 0) {
+        warning.textContent = "⚠ Selected file is empty (0 bytes).";
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        warning.textContent = "⚠ File exceeds the 5 MB upload limit.";
+        return;
+      }
+
       loading.style.display = "block";
+      bar.style.width = "45%";
       btn.disabled = true;
       btn.textContent = "Analyzing...";
 
-      // Upload to backend
       const formData = new FormData();
       formData.append("resume", file);
       formData.append("jobRole", jobRole.value);
+      if (jdText.value.trim()) {
+        formData.append("jobDescription", jdText.value.trim());
+      }
+      if (jdFile.files.length) {
+        formData.append("jdFile", jdFile.files[0]);
+      }
 
       try {
+        bar.style.width = "75%";
         const response = await fetch("/upload-resume", {
           method: "POST",
-          body: formData
+          body: formData,
+          credentials: "same-origin"
         });
 
         const data = await response.json();
 
         if (response.ok && data.success) {
-          // Store session info
+          bar.style.width = "100%";
           localStorage.setItem("session_id", data.session_id);
           localStorage.setItem("jobRole", jobRole.value);
-
-          // Redirect to dashboard
           window.location.href = "page3.html";
         } else {
           warning.textContent = "⚠ " + (data.error || "Upload failed. Please try again.");
-          warning.style.color = "#ff5c5c";
           loading.style.display = "none";
           btn.disabled = false;
           btn.textContent = "Next → Skill Analysis";

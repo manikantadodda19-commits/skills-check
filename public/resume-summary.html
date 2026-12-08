@@ -3,37 +3,38 @@
 
 <head>
   <meta charset="UTF-8">
-  <title>Skill Comparison</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resume Summary &amp; Skill Comparison</title>
   <link rel="stylesheet" href="css/resume-summary.css">
   <link rel="stylesheet" href="css/light-theme.css">
   <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/common.css">
 </head>
 
 <body>
   <script src="css/settings-loader.js"></script>
+  <script src="css/app-shell.js"></script>
 
   <div class="layout">
 
     <!-- Sidebar -->
-    <aside class="sidebar animate-slideInLeft">
-      <h2>Career AI</h2>
-      <ul>
-        <li><a href="page.html">📄 Upload Resume</a></li>
-        <li class="active"><a href="resume-summary.html">📑 Resume Summary</a></li>
-        <li><a href="ats-analysis.html">🧾 ATS Analysis</a></li>
-        <li><a href="recommended-job-role.html">💼 Recommended Job Role</a></li>
-        <li><a href="suggested-courses.html">📚 Suggested Courses</a></li>
-        <li><a href="learning-roadmap.html">🧭 Learning Roadmap</a></li>
-        <li><a href="settings.html">⚙ Settings</a></li>
-      </ul>
-    </aside>
-
+    <aside class="sidebar animate-slideInLeft"></aside>
 
     <!-- Main -->
     <main class="main">
 
-      <h1 class="animate-fadeInDown">Skill Comparison</h1>
-      <p class="subtitle animate-fadeIn delay-1">Compare your skills based on your resume analysis</p>
+      <div class="page-header-row">
+        <div>
+          <h1 class="animate-fadeInDown">Resume Summary &amp; Skills</h1>
+          <p class="subtitle animate-fadeIn delay-1" style="margin-bottom:0;">
+            Detected sections, skill coverage, NLP fit, and AI improvement tips
+          </p>
+        </div>
+        <div class="page-actions" id="summaryActions" style="display:none;">
+          <button type="button" class="btn-primary" onclick="downloadPdfReport()">⬇ Download PDF Report</button>
+          <a href="job-match.html" class="btn-secondary">🎯 Match with JD</a>
+        </div>
+      </div>
 
       <div id="loading" style="text-align:center; padding:40px; color:#8fd0ff;">
         <div class="spinner"></div>
@@ -44,101 +45,109 @@
 
         <!-- Resume Summary -->
         <div class="card">
-          <h3>Resume Summary</h3>
+          <h3>Resume Profile &amp; Sections</h3>
           <ul class="summary-list">
-            <li><b>Profile:</b> <span id="profile">-</span></li>
-            <li><b>Experience:</b> <span id="experience">-</span></li>
-            <li><b>Strengths:</b> <span id="strengths">-</span></li>
-            <li><b>Weakness:</b> <span id="weaknesses">-</span></li>
+            <li><b>File:</b> <span id="fileName">-</span></li>
+            <li><b>Target Role:</b> <span id="profile">-</span></li>
+            <li><b>Experience Level:</b> <span id="experience">-</span></li>
+            <li><b>Word Count / Bullets:</b> <span id="structureStats">-</span></li>
+            <li><b>Detected Sections:</b> <span id="sectionsList">-</span></li>
           </ul>
         </div>
 
         <!-- Skill Breakdown -->
         <div class="card">
-          <h3>Skill Breakdown</h3>
+          <h3>Skill Breakdown vs Role Benchmark</h3>
 
-          <!-- Technical -->
           <div class="skill-row">
             <p class="skill-title">Technical Skills</p>
-
             <div class="bar-group">
               <span>Your Resume</span>
-              <div class="bar">
-                <div class="fill resume" id="techResumeBar" style="width:0%"></div>
-              </div>
+              <div class="bar"><div class="fill resume" id="techResumeBar" style="width:0%"></div></div>
               <span class="percent" id="techResumePercent">0%</span>
             </div>
-
             <div class="bar-group">
-              <span>Industry Avg.</span>
-              <div class="bar">
-                <div class="fill industry" id="techIndustryBar" style="width:0%"></div>
-              </div>
+              <span>Benchmark</span>
+              <div class="bar"><div class="fill industry" id="techIndustryBar" style="width:0%"></div></div>
               <span class="percent" id="techIndustryPercent">0%</span>
             </div>
           </div>
 
-          <!-- Soft -->
           <div class="skill-row">
             <p class="skill-title">Soft Skills</p>
-
             <div class="bar-group">
               <span>Your Resume</span>
-              <div class="bar">
-                <div class="fill gold" id="softResumeBar" style="width:0%"></div>
-              </div>
+              <div class="bar"><div class="fill gold" id="softResumeBar" style="width:0%"></div></div>
               <span class="percent" id="softResumePercent">0%</span>
             </div>
-
             <div class="bar-group">
-              <span>Industry Avg.</span>
-              <div class="bar">
-                <div class="fill industry" id="softIndustryBar" style="width:0%"></div>
-              </div>
+              <span>Benchmark</span>
+              <div class="bar"><div class="fill industry" id="softIndustryBar" style="width:0%"></div></div>
               <span class="percent" id="softIndustryPercent">0%</span>
             </div>
           </div>
 
-          <!-- Projects -->
           <div class="skill-row">
-            <p class="skill-title">Projects</p>
-
+            <p class="skill-title">Projects Evidence</p>
             <div class="bar-group">
               <span>Your Resume</span>
-              <div class="bar">
-                <div class="fill resume" id="projResumeBar" style="width:0%"></div>
-              </div>
+              <div class="bar"><div class="fill resume" id="projResumeBar" style="width:0%"></div></div>
               <span class="percent" id="projResumePercent">0%</span>
             </div>
-
             <div class="bar-group">
-              <span>Industry Avg.</span>
-              <div class="bar">
-                <div class="fill industry" id="projIndustryBar" style="width:0%"></div>
-              </div>
+              <span>Benchmark</span>
+              <div class="bar"><div class="fill industry" id="projIndustryBar" style="width:0%"></div></div>
               <span class="percent" id="projIndustryPercent">0%</span>
             </div>
           </div>
 
-          <!-- Legend -->
           <div class="legend">
             <span class="box resume"></span> Your Resume
-            <span class="box industry"></span> Industry Avg.
+            <span class="box industry"></span> Role Benchmark
           </div>
-
         </div>
 
         <!-- Circular Cards -->
         <div class="card center">
-          <h4>Technical Skills</h4>
+          <h4>Technical Skills Coverage</h4>
           <div class="circle tech" id="techCircle">0%</div>
-          <p>Technical Skills</p>
+          <p class="muted" id="techCountNote">-</p>
         </div>
 
         <div class="card center">
-          <h4>Soft Skills</h4>
+          <h4>Soft Skills Coverage</h4>
           <div class="circle soft" id="softCircle">0%</div>
-          <p>Soft Skills</p>
+          <p class="muted" id="softCountNote">-</p>
+        </div>
+
+        <!-- Detected & Missing Skills -->
+        <div class="card full-span">
+          <h3>Detected vs Missing Skills</h3>
+          <p class="skill-title">Found Technical Skills</p>
+          <div class="chip-list" id="foundTechChips"></div>
+          <p class="skill-title" style="margin-top:16px;">Found Soft Skills</p>
+          <div class="chip-list" id="foundSoftChips"></div>
+          <p class="skill-title" style="margin-top:16px;">Missing Role Technical Skills</p>
+          <div class="chip-list" id="missingTechChips"></div>
+          <p class="skill-title" style="margin-top:16px;">Additional Cross-Domain Skills Detected</p>
+          <div class="chip-list" id="extraChips"></div>
+        </div>
+
+        <!-- Strengths & Weaknesses -->
+        <div class="card">
+          <h3>Key Strengths</h3>
+          <ul class="bullet-list" id="strengthsList"></ul>
+        </div>
+
+        <div class="card">
+          <h3>Weaknesses &amp; Gaps</h3>
+          <ul class="bullet-list" id="weaknessesList"></ul>
+        </div>
+
+        <!-- AI-Powered Improvement Suggestions -->
+        <div class="card full-span">
+          <h3>AI Improvement Suggestions <span class="chip" id="suggestionMode" style="margin-left:8px;">-</span></h3>
+          <ul class="bullet-list" id="suggestionsList"></ul>
         </div>
 
       </div>
@@ -148,29 +157,51 @@
   </div>
 
   <script>
+    function renderChips(containerId, items, cls, emptyText) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = "";
+      if (!items || !items.length) {
+        el.innerHTML = `<span class="muted">${escapeHtml(emptyText)}</span>`;
+        return;
+      }
+      items.forEach((item) => {
+        const span = document.createElement("span");
+        span.className = "chip " + cls;
+        span.textContent = item;
+        el.appendChild(span);
+      });
+    }
+
     async function loadData() {
+      const loadingEl = document.getElementById("loading");
       const sessionId = localStorage.getItem("session_id");
       if (!sessionId) {
-        document.getElementById("loading").textContent = "⚠ No resume uploaded. Please upload first.";
+        renderEmptyState(loadingEl, "No Resume Uploaded", "Upload a resume first to view your skill summary and improvement suggestions.");
         return;
       }
 
       try {
-        const res = await fetch(`/api/resume-summary?session_id=${sessionId}`);
+        const res = await fetch(`/api/resume-summary?session_id=${encodeURIComponent(sessionId)}`, {
+          credentials: "same-origin"
+        });
         const data = await res.json();
 
-        if (data.error) {
-          document.getElementById("loading").textContent = "⚠ " + data.error;
+        if (!res.ok || data.error) {
+          renderEmptyState(loadingEl, "Session Unavailable", data.error || "Please upload a resume to start a new analysis.");
           return;
         }
 
-        // Populate summary
+        document.getElementById("summaryActions").style.display = "flex";
+        document.getElementById("fileName").textContent = data.filename || "Resume";
         document.getElementById("profile").textContent = data.profile;
         document.getElementById("experience").textContent = data.experience_level;
-        document.getElementById("strengths").textContent = data.strengths;
-        document.getElementById("weaknesses").textContent = data.weaknesses;
 
-        // Populate bars
+        const st = data.structure || {};
+        document.getElementById("structureStats").textContent =
+          `${st.word_count || 0} words · ${st.bullet_count || 0} bullet points · ${st.quantified_metrics_count || 0} quantified metrics`;
+        document.getElementById("sectionsList").textContent =
+          (data.sections_detected && data.sections_detected.length) ? data.sections_detected.join(", ") : "None explicitly labeled";
+
         document.getElementById("techResumeBar").style.width = data.technical.resume + "%";
         document.getElementById("techResumePercent").textContent = data.technical.resume + "%";
         document.getElementById("techIndustryBar").style.width = data.technical.industry + "%";
@@ -186,16 +217,59 @@
         document.getElementById("projIndustryBar").style.width = data.projects.industry + "%";
         document.getElementById("projIndustryPercent").textContent = data.projects.industry + "%";
 
-        // Circles
-        document.getElementById("techCircle").textContent = data.technical.resume + "%";
-        document.getElementById("softCircle").textContent = data.soft.resume + "%";
+        // Dynamic circular progress indicators
+        const techCircle = document.getElementById("techCircle");
+        techCircle.textContent = data.technical.resume + "%";
+        techCircle.style.background = `conic-gradient(#3ddc97 ${data.technical.resume}%, #1c2f4d 0)`;
+        document.getElementById("techCountNote").textContent = `${data.found_technical.length} detected`;
 
-        // Show content
-        document.getElementById("loading").style.display = "none";
+        const softCircle = document.getElementById("softCircle");
+        softCircle.textContent = data.soft.resume + "%";
+        softCircle.style.background = `conic-gradient(#f4c430 ${data.soft.resume}%, #1c2f4d 0)`;
+        document.getElementById("softCountNote").textContent = `${data.found_soft.length} detected`;
+
+        renderChips("foundTechChips", data.found_technical, "found", "None detected");
+        renderChips("foundSoftChips", data.found_soft, "found", "None detected");
+        renderChips("missingTechChips", data.missing_technical, "missing", "No missing role technical skills");
+        renderChips("extraChips", data.extra_skills, "", "None outside target role list");
+
+        const sList = document.getElementById("strengthsList");
+        sList.innerHTML = "";
+        (data.strengths_list || [data.strengths]).forEach((item) => {
+          const li = document.createElement("li");
+          li.textContent = item;
+          sList.appendChild(li);
+        });
+
+        const wList = document.getElementById("weaknessesList");
+        wList.innerHTML = "";
+        (data.weaknesses_list || [data.weaknesses]).forEach((item) => {
+          const li = document.createElement("li");
+          li.textContent = item;
+          wList.appendChild(li);
+        });
+
+        const sug = data.improvement_suggestions || {};
+        document.getElementById("suggestionMode").textContent = sug.generation_mode || "NLP Analysis";
+        const sugList = document.getElementById("suggestionsList");
+        sugList.innerHTML = "";
+        const combinedSugs = [
+          ...(sug.section_improvements || []),
+          ...(sug.content_weaknesses || []),
+          ...(sug.missing_skill_recommendations || []),
+          ...(sug.project_suggestions || []),
+          ...((sug.llm_enhanced && sug.llm_enhanced.items) || [])
+        ];
+        combinedSugs.forEach((tip) => {
+          const li = document.createElement("li");
+          li.textContent = tip;
+          sugList.appendChild(li);
+        });
+
+        loadingEl.style.display = "none";
         document.getElementById("content").style.display = "";
-
       } catch (err) {
-        document.getElementById("loading").textContent = "⚠ Failed to load data. Check server connection.";
+        renderEmptyState(loadingEl, "Connection Error", "Failed to load analysis data. Please ensure the server is running.");
       }
     }
 

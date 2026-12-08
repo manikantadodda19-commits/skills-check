@@ -3,114 +3,156 @@
 
 <head>
   <meta charset="UTF-8">
-  <title>ATS Analysis</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ATS &amp; NLP Analysis</title>
   <link rel="stylesheet" href="css/ats-analysis.css">
   <link rel="stylesheet" href="css/light-theme.css">
   <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/common.css">
 </head>
 
 <body>
   <script src="css/settings-loader.js"></script>
+  <script src="css/app-shell.js"></script>
 
   <div class="layout">
 
     <!-- Sidebar -->
-    <aside class="sidebar animate-slideInLeft">
-      <h2>Career AI</h2>
-      <ul>
-        <li><a href="page.html">📄 Upload Resume</a></li>
-        <li><a href="resume-summary.html">📑 Resume Summary</a></li>
-        <li class="active"><a href="ats-analysis.html">🧾 ATS Analysis</a></li>
-        <li><a href="recommended-job-role.html">💼 Recommended Job Role</a></li>
-        <li><a href="suggested-courses.html">📚 Suggested Courses</a></li>
-        <li><a href="learning-roadmap.html">🧭 Learning Roadmap</a></li>
-        <li><a href="settings.html">⚙ Settings</a></li>
-      </ul>
-    </aside>
-
+    <aside class="sidebar animate-slideInLeft"></aside>
 
     <!-- Main -->
     <main class="main">
 
-      <h1 class="animate-fadeInDown">ATS Analysis</h1>
-      <p class="subtitle animate-fadeIn delay-1">Evaluate how well your resume matches ATS requirements</p>
+      <div class="page-header-row">
+        <div>
+          <h1 class="animate-fadeInDown">ATS &amp; NLP Analysis</h1>
+          <p class="subtitle animate-fadeIn delay-1" style="margin-bottom:0;">
+            Keyword coverage, textual &amp; semantic similarity, section quality, and formatting checks
+          </p>
+        </div>
+        <div class="page-actions" id="atsActions" style="display:none;">
+          <button type="button" class="btn-primary" onclick="downloadPdfReport()">⬇ Download PDF Report</button>
+          <a href="job-match.html" class="btn-secondary">🎯 Compare with JD</a>
+        </div>
+      </div>
 
       <div id="loading" style="text-align:center; padding:40px; color:#8fd0ff;">
         <div class="spinner"></div>
         <p style="margin-top:10px;">⏳ Loading analysis...</p>
       </div>
 
-      <div class="grid" id="content" style="display:none;">
+      <div id="content" style="display:none;">
 
-        <!-- ATS SCORE -->
-        <div class="card center">
-          <h3>ATS Score</h3>
-          <div class="donut">
-            <span id="atsScore">0%</span>
+        <div class="notice-banner warn" id="atsDisclaimer"></div>
+
+        <!-- Distinct Score Breakdown Strip -->
+        <div class="metrics-strip">
+          <div class="metric-box">
+            <div class="label">ATS Keyword Coverage (Est.)</div>
+            <div class="val" id="metricAts">0%</div>
+            <div class="sub">Rule-based ATS keyword match</div>
           </div>
-          <p class="muted">ATS Score</p>
-          <p id="matchLabel" class="moderate">-</p>
+          <div class="metric-box">
+            <div class="label">Skills Match %</div>
+            <div class="val" id="metricSkills">0%</div>
+            <div class="sub">Role technical + soft skills</div>
+          </div>
+          <div class="metric-box">
+            <div class="label">TF-IDF Textual Similarity</div>
+            <div class="val" id="metricTfidf">0%</div>
+            <div class="sub">1–2 gram cosine similarity</div>
+          </div>
+          <div class="metric-box">
+            <div class="label">Semantic Similarity</div>
+            <div class="val" id="metricSemantic">0%</div>
+            <div class="sub" id="semanticMethodLabel">LSA Semantic Fallback</div>
+          </div>
+          <div class="metric-box">
+            <div class="label">Job Description Match</div>
+            <div class="val" id="metricJd">—</div>
+            <div class="sub" id="jdMethodNote">No JD attached yet</div>
+          </div>
         </div>
 
-        <!-- RISK ASSESSMENT -->
-        <div class="card">
-          <h3>Risk Assessment</h3>
-          <p class="warning">
-            ⚠ Estimated ATS Rejection: <b id="rejectionPct">0%</b>
-          </p>
-          <p class="muted" id="riskMessage">-</p>
-          <div class="risk-scale">
-            <span>Low</span>
-            <div class="scale">
-              <div class="pointer" id="riskPointer"></div>
+        <div class="grid">
+
+          <!-- ATS SCORE -->
+          <div class="card center">
+            <h3>Estimated ATS Keyword Score</h3>
+            <div class="donut" id="atsDonut">
+              <span id="atsScore">0%</span>
             </div>
-            <span>High</span>
+            <p class="muted">Keyword Coverage Estimate</p>
+            <p id="matchLabel" class="moderate">-</p>
           </div>
-          <p class="center muted" id="riskLevel">-</p>
-        </div>
 
-        <!-- ATS COMPATIBILITY -->
-        <div class="card">
-          <h3>ATS Compatibility By Section</h3>
-          <table>
-            <tr>
-              <th>Resume Section</th>
-              <th>Score</th>
-              <th>Status</th>
-            </tr>
-            <tbody id="sectionTable"></tbody>
-          </table>
-        </div>
-
-        <!-- KEYWORD DENSITY -->
-        <div class="card">
-          <h3>Keyword Density Analyzer</h3>
-          <div id="keywordList"></div>
-          <div class="tags" id="missingTags">
-            Keywords to Include:
-          </div>
-        </div>
-
-        <!-- JOB ROLE MATCH -->
-        <div class="card">
-          <h3>ATS Match by Job Role</h3>
-          <div id="roleMatches"></div>
-        </div>
-
-        <!-- SIMULATOR -->
-        <div class="card">
-          <h3>ATS Score Improvement Simulator</h3>
-          <p class="muted" id="simKeywords">-</p>
-          <div class="simulator">
-            <span id="simOriginal">Original: 0%</span>
-            <div class="sim-bar">
-              <div class="sim-fill" id="simBar"></div>
+          <!-- RISK ASSESSMENT -->
+          <div class="card">
+            <h3>Filtering Risk Assessment</h3>
+            <p class="warning">
+              ⚠ Estimated Unmatched Keyword Gap: <b id="rejectionPct">0%</b>
+            </p>
+            <p class="muted" id="riskMessage">-</p>
+            <div class="risk-scale">
+              <span>Low</span>
+              <div class="scale">
+                <div class="pointer" id="riskPointer"></div>
+              </div>
+              <span>High</span>
             </div>
-            <span id="simResult">Simulated: 0%</span>
+            <p class="center muted" id="riskLevel" style="margin-top:8px;">-</p>
+            <p class="ai" id="aiInsightBox" style="margin-top:14px;"></p>
           </div>
-          <p class="ai" id="simInsight">-</p>
-        </div>
 
+          <!-- ATS COMPATIBILITY BY SECTION -->
+          <div class="card">
+            <h3>Resume Section Analysis</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>Resume Section</th>
+                  <th>Score</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="sectionTable"></tbody>
+            </table>
+          </div>
+
+          <!-- FORMATTING & STRENGTHS/WEAKNESSES -->
+          <div class="card">
+            <h3>Formatting Recommendations</h3>
+            <ul class="bullet-list" id="formattingList"></ul>
+          </div>
+
+          <!-- KEYWORD DENSITY -->
+          <div class="card">
+            <h3>Keyword Density Analyzer</h3>
+            <div id="keywordList"></div>
+            <div class="tags" id="missingTags">Missing ATS Keywords:</div>
+          </div>
+
+          <!-- JOB ROLE MATCH -->
+          <div class="card">
+            <h3>Match by Job Role</h3>
+            <div id="roleMatches"></div>
+          </div>
+
+          <!-- SIMULATOR -->
+          <div class="card full-span">
+            <h3>ATS Keyword Improvement Simulator</h3>
+            <p class="muted" id="simKeywords">-</p>
+            <div class="simulator" style="margin-top:10px;">
+              <span id="simOriginal">Original: 0%</span>
+              <div class="sim-bar">
+                <div class="sim-fill" id="simBar"></div>
+              </div>
+              <span id="simResult">Simulated: 0%</span>
+            </div>
+            <p class="ai" id="simInsight">-</p>
+          </div>
+
+        </div>
       </div>
 
     </main>
@@ -118,90 +160,134 @@
 
   <script>
     async function loadData() {
+      const loadingEl = document.getElementById("loading");
       const sessionId = localStorage.getItem("session_id");
       if (!sessionId) {
-        document.getElementById("loading").textContent = "⚠ No resume uploaded. Please upload first.";
+        renderEmptyState(loadingEl, "No Resume Uploaded", "Upload a resume first to view ATS & NLP analysis.");
         return;
       }
 
       try {
-        const res = await fetch(`/api/ats-analysis?session_id=${sessionId}`);
+        const res = await fetch(`/api/ats-analysis?session_id=${encodeURIComponent(sessionId)}`, {
+          credentials: "same-origin"
+        });
         const data = await res.json();
 
-        if (data.error) {
-          document.getElementById("loading").textContent = "⚠ " + data.error;
+        if (!res.ok || data.error) {
+          renderEmptyState(loadingEl, "Session Unavailable", data.error || "Please upload a resume to start a new analysis.");
           return;
         }
 
-        // ATS Score
-        document.getElementById("atsScore").textContent = data.ats_score + "%";
+        document.getElementById("atsActions").style.display = "flex";
+        document.getElementById("atsDisclaimer").textContent = data.ats_disclaimer || "";
+
+        // Metrics Strip
+        const nlp = data.nlp_scores || {};
+        document.getElementById("metricAts").textContent = data.ats_score + "%";
+        document.getElementById("metricSkills").textContent = (data.skills_match_percentage ?? data.ats_score) + "%";
+        document.getElementById("metricTfidf").textContent = (nlp.tfidf_similarity ?? 0) + "%";
+        document.getElementById("metricSemantic").textContent = (nlp.semantic_similarity ?? 0) + "%";
+        document.getElementById("semanticMethodLabel").textContent = nlp.semantic_method || "Semantic Fallback";
+
+        if (data.jd_match && data.jd_match.has_job_description) {
+          document.getElementById("metricJd").textContent = data.jd_match.overall_match_score + "%";
+          document.getElementById("jdMethodNote").textContent = data.jd_match.verdict || "Matched against JD";
+        } else {
+          document.getElementById("metricJd").textContent = "N/A";
+          document.getElementById("jdMethodNote").innerHTML = `<a href="job-match.html" style="color:#8fd0ff;">Add JD to match →</a>`;
+        }
+
+        // Dynamic ATS Donut
+        const score = data.ats_score;
+        const color = score >= 75 ? "#3ddc97" : (score >= 50 ? "#f4c430" : "#ff5c5c");
+        document.getElementById("atsDonut").style.background = `conic-gradient(${color} ${score}%, #1c2f4d 0)`;
+        document.getElementById("atsScore").textContent = score + "%";
         document.getElementById("matchLabel").textContent = data.match_label;
 
         // Risk Assessment
         document.getElementById("rejectionPct").textContent = data.risk_assessment.rejection_pct + "%";
         document.getElementById("riskMessage").textContent = data.risk_assessment.message;
-        document.getElementById("riskLevel").textContent = data.risk_assessment.level;
-        document.getElementById("riskPointer").style.left = data.risk_assessment.pointer_position + "%";
+        document.getElementById("riskLevel").textContent = data.risk_assessment.level + " Risk";
+        document.getElementById("riskPointer").style.left = Math.min(Math.max(data.risk_assessment.pointer_position, 2), 96) + "%";
+        document.getElementById("aiInsightBox").textContent = "🤖 " + (data.ai_insight || "");
 
-        // Section Scores Table
+        // Section Scores Table (XSS-safe)
         const tableBody = document.getElementById("sectionTable");
         tableBody.innerHTML = "";
-        data.section_scores.forEach(s => {
+        data.section_scores.forEach((s) => {
           const row = document.createElement("tr");
-          row.innerHTML = `
-        <td>${s.prefix} ${s.section}</td>
-        <td class="${s.color}">${s.score}%</td>
-        <td class="${s.color}">${s.status}</td>
-      `;
+          const td1 = document.createElement("td");
+          td1.textContent = `${s.prefix} ${s.section}`;
+          const td2 = document.createElement("td");
+          td2.className = s.color;
+          td2.textContent = `${s.score}%`;
+          const td3 = document.createElement("td");
+          td3.className = s.color;
+          td3.textContent = s.status;
+          row.append(td1, td2, td3);
           tableBody.appendChild(row);
+        });
+
+        // Formatting Recommendations
+        const fmtList = document.getElementById("formattingList");
+        fmtList.innerHTML = "";
+        (data.formatting_recommendations || []).forEach((rec) => {
+          const li = document.createElement("li");
+          li.textContent = rec;
+          fmtList.appendChild(li);
         });
 
         // Keyword Density
         const keywordList = document.getElementById("keywordList");
         keywordList.innerHTML = "";
-        data.keyword_density.forEach(k => {
+        data.keyword_density.forEach((k) => {
           const div = document.createElement("div");
           div.className = "keyword";
           div.innerHTML = `
-        <span>${k.keyword}</span>
-        <span class="muted">${k.count} mention${k.count !== 1 ? 's' : ''}</span>
-        <div class="bar ${k.bar_class}"></div>
-        <span class="${k.color}">${k.count > 0 ? '+ ' : '- '}${k.status}</span>
-      `;
+            <span>${escapeHtml(k.keyword)}</span>
+            <span class="muted">${k.count} mention${k.count !== 1 ? "s" : ""}</span>
+            <div class="bar ${escapeHtml(k.bar_class)}"></div>
+            <span class="${escapeHtml(k.color)}">${k.count > 0 ? "+ " : "- "}${escapeHtml(k.status)}</span>
+          `;
           keywordList.appendChild(div);
         });
 
         // Missing Keywords Tags
         const missingTags = document.getElementById("missingTags");
-        missingTags.innerHTML = "Keywords to Include: ";
-        data.missing_keywords.forEach(kw => {
+        missingTags.innerHTML = "Missing ATS Keywords: ";
+        if (!data.missing_keywords.length) {
           const span = document.createElement("span");
-          span.textContent = kw;
+          span.textContent = "None — top keywords covered!";
           missingTags.appendChild(span);
-        });
+        } else {
+          data.missing_keywords.forEach((kw) => {
+            const span = document.createElement("span");
+            span.textContent = kw;
+            missingTags.appendChild(span);
+          });
+        }
 
         // Role Matches
         const roleMatches = document.getElementById("roleMatches");
         roleMatches.innerHTML = "";
-        data.role_matches.forEach(r => {
+        data.role_matches.forEach((r) => {
           const p = document.createElement("p");
-          p.innerHTML = `${r.icon} ${r.role} <b>${r.score}%</b>`;
+          p.style.marginBottom = "8px";
+          p.innerHTML = `${escapeHtml(r.icon)} <b>${escapeHtml(r.role)}</b> — Keyword: <b>${r.score}%</b> · Semantic: <b>${r.semantic_similarity ?? r.score}%</b>`;
           roleMatches.appendChild(p);
         });
 
         // Simulator
-        document.getElementById("simKeywords").textContent = "Adding " + data.simulator.keywords_added;
+        document.getElementById("simKeywords").textContent = "Adding: " + data.simulator.keywords_added;
         document.getElementById("simOriginal").textContent = "Original: " + data.simulator.original_score + "%";
         document.getElementById("simResult").textContent = "Simulated: " + data.simulator.simulated_score + "%";
-        document.getElementById("simBar").style.width = ((data.simulator.simulated_score / 100) * 100) + "%";
-        document.getElementById("simInsight").innerHTML = "🤖 AI Insight: " + data.simulator.insight;
+        document.getElementById("simBar").style.width = data.simulator.simulated_score + "%";
+        document.getElementById("simInsight").textContent = "💡 " + data.simulator.insight;
 
-        // Show content
-        document.getElementById("loading").style.display = "none";
+        loadingEl.style.display = "none";
         document.getElementById("content").style.display = "";
-
       } catch (err) {
-        document.getElementById("loading").textContent = "⚠ Failed to load data. Check server connection.";
+        renderEmptyState(loadingEl, "Connection Error", "Failed to load ATS analysis. Please verify the server is running.");
       }
     }
 

@@ -3,37 +3,38 @@
 
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Suggested Courses</title>
   <link rel="stylesheet" href="css/suggested-courses.css">
   <link rel="stylesheet" href="css/light-theme.css">
   <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/common.css">
 </head>
 
 <body>
   <script src="css/settings-loader.js"></script>
+  <script src="css/app-shell.js"></script>
 
   <div class="layout">
 
     <!-- Sidebar -->
-    <aside class="sidebar animate-slideInLeft">
-      <h2>Career AI</h2>
-      <ul>
-        <li><a href="page.html">📄 Upload Resume</a></li>
-        <li><a href="resume-summary.html">📑 Resume Summary</a></li>
-        <li><a href="ats-analysis.html">🧾 ATS Analysis</a></li>
-        <li><a href="recommended-job-role.html">💼 Recommended Job Role</a></li>
-        <li class="active"><a href="suggested-courses.html">📚 Suggested Courses</a></li>
-        <li><a href="learning-roadmap.html">🧭 Learning Roadmap</a></li>
-        <li><a href="settings.html">⚙ Settings</a></li>
-      </ul>
-    </aside>
-
+    <aside class="sidebar animate-slideInLeft"></aside>
 
     <!-- Main -->
     <main class="main">
 
-      <h1 class="animate-fadeInDown">Suggested Courses</h1>
-      <p class="subtitle animate-fadeIn delay-1">Courses to bridge your skill gaps</p>
+      <div class="page-header-row">
+        <div>
+          <h1 class="animate-fadeInDown">Suggested Courses</h1>
+          <p class="subtitle animate-fadeIn delay-1" style="margin-bottom:0;">
+            Targeted courses and official documentation to bridge your skill gaps
+          </p>
+        </div>
+        <div class="page-actions" id="courseActions" style="display:none;">
+          <a href="learning-roadmap.html" class="btn-secondary">🚀 View Roadmap</a>
+          <button type="button" class="btn-primary" onclick="downloadPdfReport()">⬇ Download PDF Report</button>
+        </div>
+      </div>
 
       <div id="loading" style="text-align:center; padding:40px; color:#8fd0ff;">
         <div class="spinner"></div>
@@ -41,13 +42,8 @@
       </div>
 
       <div id="content" style="display:none;">
-
-        <!-- Top Course Cards -->
         <div class="course-grid" id="topCourses"></div>
-
-        <!-- Bottom Listings -->
         <div class="course-grid" id="bottomCourses"></div>
-
       </div>
 
     </main>
@@ -56,63 +52,75 @@
 
   <script>
     async function loadData() {
+      const loadingEl = document.getElementById("loading");
       const sessionId = localStorage.getItem("session_id");
       if (!sessionId) {
-        document.getElementById("loading").textContent = "⚠ No resume uploaded. Please upload first.";
+        renderEmptyState(loadingEl, "No Resume Uploaded", "Upload a resume first to get personalized course recommendations.");
         return;
       }
 
       try {
-        const res = await fetch(`/api/suggested-courses?session_id=${sessionId}`);
+        const res = await fetch(`/api/suggested-courses?session_id=${encodeURIComponent(sessionId)}`, {
+          credentials: "same-origin"
+        });
         const data = await res.json();
 
-        if (data.error) {
-          document.getElementById("loading").textContent = "⚠ " + data.error;
+        if (!res.ok || data.error) {
+          renderEmptyState(loadingEl, "Session Unavailable", data.error || "Please upload a resume to view course recommendations.");
           return;
         }
 
+        document.getElementById("courseActions").style.display = "flex";
         const courses = data.courses || [];
         const topGrid = document.getElementById("topCourses");
         const bottomGrid = document.getElementById("bottomCourses");
+        topGrid.innerHTML = "";
+        bottomGrid.innerHTML = "";
 
-        // Top 3 as main cards
-        courses.slice(0, 3).forEach(course => {
+        courses.slice(0, 3).forEach((course) => {
           const div = document.createElement("div");
           div.className = "course-card";
+          const url = course.url || "#";
+          const docsUrl = course.docs_url || url;
           div.innerHTML = `
-        <div class="course-icon">${course.icon || '📚'}</div>
-        <h3>${course.title}</h3>
-        <p>${course.description}</p>
-        <p class="note">${course.platform} · ${course.priority === 'high' ? 'High Priority' : 'Recommended'}</p>
-        <button onclick="window.open('${course.url || '#'}', '_blank')">Start Learning</button>
-      `;
+            <div class="course-icon">${escapeHtml(course.icon || "📚")}</div>
+            <h3>${escapeHtml(course.title)}</h3>
+            <p>${escapeHtml(course.description)}</p>
+            <p class="note">${escapeHtml(course.platform)} · ${course.priority === "high" ? "High Priority" : "Recommended"} · ${escapeHtml(course.skill || "")}</p>
+            <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+              <button type="button" onclick="window.open('${encodeURI(url)}', '_blank', 'noopener')">Start Course</button>
+              <a class="btn-sm" href="${encodeURI(docsUrl)}" target="_blank" rel="noopener">Docs</a>
+            </div>
+          `;
           topGrid.appendChild(div);
         });
 
-        // Rest as listing cards
-        courses.slice(3).forEach(course => {
+        courses.slice(3).forEach((course) => {
           const div = document.createElement("div");
           div.className = "course-card listing";
+          const url = course.url || "#";
+          const docsUrl = course.docs_url || url;
           div.innerHTML = `
-        <h4>🔗 ${course.title}</h4>
-        <p class="company">${course.platform}</p>
-        <p>${course.description}</p>
-        <p class="note">${course.reason || ''}</p>
-        <button onclick="window.open('${course.url || '#'}', '_blank')">Start Learning</button>
-      `;
+            <h4>🔗 ${escapeHtml(course.title)}</h4>
+            <p class="company">${escapeHtml(course.platform)} · ${escapeHtml(course.skill || "")}</p>
+            <p>${escapeHtml(course.description)}</p>
+            <p class="note">${escapeHtml(course.reason || "")}</p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+              <button type="button" onclick="window.open('${encodeURI(url)}', '_blank', 'noopener')">Start Course</button>
+              <a class="btn-sm" href="${encodeURI(docsUrl)}" target="_blank" rel="noopener">Docs</a>
+            </div>
+          `;
           bottomGrid.appendChild(div);
         });
 
         if (courses.length === 0) {
-          topGrid.innerHTML = '<div class="course-card"><h3>🎉 No courses needed!</h3><p>Your skills are well-aligned with the target role.</p></div>';
+          topGrid.innerHTML = '<div class="course-card full-span"><h3>🎉 Strong Skill Alignment!</h3><p>No major missing skill gaps require immediate courses.</p></div>';
         }
 
-        // Show content
-        document.getElementById("loading").style.display = "none";
+        loadingEl.style.display = "none";
         document.getElementById("content").style.display = "";
-
       } catch (err) {
-        document.getElementById("loading").textContent = "⚠ Failed to load data. Check server connection.";
+        renderEmptyState(loadingEl, "Connection Error", "Failed to load course recommendations.");
       }
     }
 

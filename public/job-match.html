@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Job Description Matcher</title>
+  <link rel="stylesheet" href="css/ats-analysis.css">
+  <link rel="stylesheet" href="css/light-theme.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/common.css">
+</head>
+
+<body>
+  <script src="css/settings-loader.js"></script>
+  <script src="css/app-shell.js"></script>
+
+  <div class="layout">
+
+    <!-- Sidebar -->
+    <aside class="sidebar animate-slideInLeft"></aside>
+
+    <!-- Main -->
+    <main class="main">
+
+      <div class="page-header-row">
+        <div>
+          <h1 class="animate-fadeInDown">🎯 Resume vs Job Description Matcher</h1>
+          <p class="subtitle animate-fadeIn delay-1" style="margin-bottom:0;">
+            Compare your uploaded resume against any job description using Skill Coverage, TF-IDF Cosine Similarity, and Semantic Similarity
+          </p>
+        </div>
+        <div class="page-actions" id="jdActions" style="display:none;">
+          <button type="button" class="btn-primary" onclick="downloadPdfReport()">⬇ Download PDF Report</button>
+        </div>
+      </div>
+
+      <div id="loading" style="text-align:center; padding:40px; color:#8fd0ff;">
+        <div class="spinner"></div>
+        <p style="margin-top:10px;">⏳ Loading resume context...</p>
+      </div>
+
+      <div id="content" style="display:none;">
+
+        <div class="card" style="margin-bottom:24px;">
+          <h3>Compare Against a Job Description</h3>
+          <p class="muted" id="activeResumeLabel" style="margin:6px 0 14px;"></p>
+
+          <label for="jdTextInput" style="display:block; margin-bottom:6px; font-weight:600;">Paste Job Description Text</label>
+          <textarea id="jdTextInput" class="form-control" rows="7" placeholder="Paste the full job posting requirements, responsibilities, and qualifications here..."></textarea>
+
+          <div style="margin-top:14px; display:flex; flex-wrap:wrap; gap:14px; align-items:center; justify-content:space-between;">
+            <div>
+              <label for="jdFileInput" style="display:block; font-size:13px; margin-bottom:4px;" class="muted">
+                Or upload a JD file (.txt, .pdf, .docx)
+              </label>
+              <input type="file" id="jdFileInput" accept=".txt,.pdf,.docx" class="form-control" style="padding:8px;">
+            </div>
+            <button type="button" id="runMatchBtn" class="btn-primary" onclick="runJobMatch()">
+              Analyze Job Match
+            </button>
+          </div>
+
+          <p id="jdError" class="red" style="margin-top:12px; display:none;" role="alert"></p>
+        </div>
+
+        <div id="jdResults" style="display:none;">
+
+          <div class="metrics-strip">
+            <div class="metric-box">
+              <div class="label">Overall JD Match Score</div>
+              <div class="val" id="jdOverallScore">0%</div>
+              <div class="sub" id="jdVerdict">-</div>
+            </div>
+            <div class="metric-box">
+              <div class="label">JD Skill Coverage</div>
+              <div class="val" id="jdSkillCoverage">0%</div>
+              <div class="sub">Required skills matched</div>
+            </div>
+            <div class="metric-box">
+              <div class="label">TF-IDF Textual Similarity</div>
+              <div class="val" id="jdTfidf">0%</div>
+              <div class="sub">1–2 gram cosine similarity</div>
+            </div>
+            <div class="metric-box">
+              <div class="label">Semantic Similarity</div>
+              <div class="val" id="jdSemantic">0%</div>
+              <div class="sub" id="jdSemanticMethod">-</div>
+            </div>
+          </div>
+
+          <div class="notice-banner" id="jdFormulaNotice"></div>
+
+          <div class="grid">
+            <div class="card">
+              <h3>Matched Skills (<span id="matchedCount">0</span>)</h3>
+              <div class="chip-list" id="jdMatchedSkills"></div>
+              <p class="skill-title" style="margin-top:16px;">Matched JD Keywords</p>
+              <div class="chip-list" id="jdMatchedTerms"></div>
+            </div>
+
+            <div class="card">
+              <h3>Missing Skills (<span id="missingCount">0</span>)</h3>
+              <div class="chip-list" id="jdMissingSkills"></div>
+              <p class="skill-title" style="margin-top:16px;">Missing JD Keywords</p>
+              <div class="chip-list" id="jdMissingTerms"></div>
+            </div>
+
+            <div class="card full-span">
+              <h3>Tailored Improvement Suggestions for This Job</h3>
+              <ul class="bullet-list" id="jdSuggestionsList"></ul>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+    </main>
+
+  </div>
+
+  <script>
+    function fillChips(id, items, cls, fallback) {
+      const el = document.getElementById(id);
+      el.innerHTML = "";
+      if (!items || !items.length) {
+        el.innerHTML = `<span class="muted">${escapeHtml(fallback)}</span>`;
+        return;
+      }
+      items.forEach((s) => {
+        const span = document.createElement("span");
+        span.className = "chip " + cls;
+        span.textContent = s;
+        el.appendChild(span);
+      });
+    }
+
+    function renderJdResults(jd) {
+      if (!jd || !jd.has_job_description) {
+        document.getElementById("jdResults").style.display = "none";
+        return;
+      }
+      document.getElementById("jdResults").style.display = "block";
+      document.getElementById("jdOverallScore").textContent = jd.overall_match_score + "%";
+      document.getElementById("jdVerdict").textContent = jd.verdict || "";
+      document.getElementById("jdSkillCoverage").textContent = jd.skill_coverage + "%";
+      document.getElementById("jdTfidf").textContent = jd.tfidf_similarity + "%";
+      document.getElementById("jdSemantic").textContent = jd.semantic_similarity + "%";
+      document.getElementById("jdSemanticMethod").textContent = jd.semantic_method || "Semantic similarity";
+      document.getElementById("jdFormulaNotice").textContent =
+        "Scoring Breakdown: " + (jd.scoring_formula || "Skill Coverage + TF-IDF + Semantic Similarity");
+
+      const matched = jd.matched_skills || [];
+      const missing = jd.missing_skills || [];
+      document.getElementById("matchedCount").textContent = matched.length;
+      document.getElementById("missingCount").textContent = missing.length;
+
+      fillChips("jdMatchedSkills", matched, "found", "No exact JD skills matched");
+      fillChips("jdMissingSkills", missing, "missing", "No missing skills detected!");
+      fillChips("jdMatchedTerms", jd.matched_jd_terms || [], "", "None");
+      fillChips("jdMissingTerms", jd.missing_jd_terms || [], "warn", "None");
+
+      const sugList = document.getElementById("jdSuggestionsList");
+      sugList.innerHTML = "";
+      (jd.suggestions || []).forEach((s) => {
+        const li = document.createElement("li");
+        li.textContent = s;
+        sugList.appendChild(li);
+      });
+    }
+
+    async function loadInitial() {
+      const loadingEl = document.getElementById("loading");
+      const sessionId = localStorage.getItem("session_id");
+      if (!sessionId) {
+        renderEmptyState(loadingEl, "No Resume Uploaded", "Upload your resume first, then compare it against any job description.");
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/job-match?session_id=${encodeURIComponent(sessionId)}`, {
+          credentials: "same-origin"
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) {
+          renderEmptyState(loadingEl, "Session Unavailable", data.error || "Please upload a resume first.");
+          return;
+        }
+
+        document.getElementById("jdActions").style.display = "flex";
+        document.getElementById("activeResumeLabel").textContent =
+          `Active Resume: ${data.filename} (${data.job_role})`;
+
+        if (data.jd_match && data.jd_match.has_job_description) {
+          renderJdResults(data.jd_match);
+        }
+
+        loadingEl.style.display = "none";
+        document.getElementById("content").style.display = "block";
+      } catch (e) {
+        renderEmptyState(loadingEl, "Connection Error", "Unable to reach the server.");
+      }
+    }
+
+    async function runJobMatch() {
+      const sessionId = localStorage.getItem("session_id");
+      const jdText = document.getElementById("jdTextInput").value.trim();
+      const jdFile = document.getElementById("jdFileInput").files[0];
+      const errEl = document.getElementById("jdError");
+      const btn = document.getElementById("runMatchBtn");
+
+      errEl.style.display = "none";
+
+      if (!jdText && !jdFile) {
+        errEl.textContent = "⚠ Please paste a job description or select a JD file.";
+        errEl.style.display = "block";
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Matching...";
+
+      try {
+        let res;
+        if (jdFile) {
+          const fd = new FormData();
+          fd.append("session_id", sessionId);
+          if (jdText) fd.append("jobDescription", jdText);
+          fd.append("jdFile", jdFile);
+          res = await fetch("/api/job-match", {
+            method: "POST",
+            credentials: "same-origin",
+            body: fd
+          });
+        } else {
+          res = await fetch("/api/job-match", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ session_id: sessionId, jobDescription: jdText })
+          });
+        }
+
+        const data = await res.json();
+        if (!res.ok || data.error) {
+          errEl.textContent = "⚠ " + (data.error || "Failed to match job description.");
+          errEl.style.display = "block";
+        } else {
+          renderJdResults(data.jd_match);
+        }
+      } catch (e) {
+        errEl.textContent = "⚠ Connection error while running job match.";
+        errEl.style.display = "block";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Analyze Job Match";
+      }
+    }
+
+    loadInitial();
+  </script>
+
+</body>
+
+</html>

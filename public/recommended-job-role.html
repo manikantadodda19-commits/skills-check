@@ -3,37 +3,37 @@
 
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Recommended Job Role</title>
   <link rel="stylesheet" href="css/recommended-job-role.css">
   <link rel="stylesheet" href="css/light-theme.css">
   <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/common.css">
 </head>
 
 <body>
   <script src="css/settings-loader.js"></script>
+  <script src="css/app-shell.js"></script>
 
   <div class="layout">
 
     <!-- Sidebar -->
-    <aside class="sidebar animate-slideInLeft">
-      <h2>Career AI</h2>
-      <ul>
-        <li><a href="page.html">📄 Upload Resume</a></li>
-        <li><a href="resume-summary.html">📑 Resume Summary</a></li>
-        <li><a href="ats-analysis.html">🧾 ATS Analysis</a></li>
-        <li class="active"><a href="recommended-job-role.html">💼 Recommended Job Role</a></li>
-        <li><a href="suggested-courses.html">📚 Suggested Courses</a></li>
-        <li><a href="learning-roadmap.html">🧭 Learning Roadmap</a></li>
-        <li><a href="settings.html">⚙ Settings</a></li>
-      </ul>
-    </aside>
-
+    <aside class="sidebar animate-slideInLeft"></aside>
 
     <!-- Main -->
     <main class="main">
 
-      <h1 class="animate-fadeInDown">Recommended Job Role</h1>
-      <p class="subtitle animate-fadeIn delay-1">AI-suggested job matches based on your skills</p>
+      <div class="page-header-row">
+        <div>
+          <h1 class="animate-fadeInDown">Recommended Job Role</h1>
+          <p class="subtitle animate-fadeIn delay-1" style="margin-bottom:0;">
+            Best-fit career matches based on detected skills, TF-IDF similarity, and semantic fit
+          </p>
+        </div>
+        <div class="page-actions" id="roleActions" style="display:none;">
+          <button type="button" class="btn-primary" onclick="downloadPdfReport()">⬇ Download PDF Report</button>
+        </div>
+      </div>
 
       <div id="loading" style="text-align:center; padding:40px; color:#8fd0ff;">
         <div class="spinner"></div>
@@ -48,24 +48,41 @@
           <div>
             <h2 id="roleName">-</h2>
             <p class="desc" id="roleDesc">-</p>
+            <div class="chip-list" id="roleMetricsChips" style="margin-top:10px;"></div>
           </div>
         </div>
 
         <!-- Why Recommended -->
         <div class="card">
-          <h3>Why Was This Recommended?</h3>
-          <ul class="reasons" id="reasonsList"></ul>
-          <div class="tags" id="missingTags"></div>
+          <h3>Why Was This Role Recommended?</h3>
+          <ul class="reasons" id="reasonsList" style="padding-left:18px;"></ul>
+          <p class="skill-title" style="margin-top:16px;">Missing Skills to Target Next</p>
+          <div class="chip-list" id="missingTags"></div>
         </div>
 
-        <!-- Suggested Job Listings -->
+        <!-- Cross-Role Comparison -->
         <div class="card">
-          <h3>Suggested Job Listings</h3>
+          <h3>All Role Fit Comparison</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Role</th>
+                <th>Keyword Coverage</th>
+                <th>TF-IDF Similarity</th>
+                <th>Semantic Similarity</th>
+                <th>Combined Fit</th>
+              </tr>
+            </thead>
+            <tbody id="allRolesTable"></tbody>
+          </table>
+        </div>
+
+        <!-- Sample Job Profiles -->
+        <div class="card">
+          <h3>Example Job Profiles <span class="chip warn" style="margin-left:8px;">Static Sample Data</span></h3>
+          <div class="notice-banner warn" id="sampleNotice" style="margin-top:10px;"></div>
           <div class="jobs" id="jobsList"></div>
         </div>
-
-        <!-- AI Insight -->
-        <div class="card insight" id="roleInsight"></div>
 
       </div>
 
@@ -75,73 +92,91 @@
 
   <script>
     async function loadData() {
+      const loadingEl = document.getElementById("loading");
       const sessionId = localStorage.getItem("session_id");
       if (!sessionId) {
-        document.getElementById("loading").textContent = "⚠ No resume uploaded. Please upload first.";
+        renderEmptyState(loadingEl, "No Resume Uploaded", "Upload a resume first to view recommended roles.");
         return;
       }
 
       try {
-        const res = await fetch(`/api/recommended-roles?session_id=${sessionId}`);
+        const res = await fetch(`/api/recommended-roles?session_id=${encodeURIComponent(sessionId)}`, {
+          credentials: "same-origin"
+        });
         const data = await res.json();
 
-        if (data.error) {
-          document.getElementById("loading").textContent = "⚠ " + data.error;
+        if (!res.ok || data.error) {
+          renderEmptyState(loadingEl, "Session Unavailable", data.error || "Please upload a resume to view role recommendations.");
           return;
         }
 
-        // Role info
+        document.getElementById("roleActions").style.display = "flex";
         document.getElementById("roleName").textContent = data.role;
         document.getElementById("roleDesc").textContent = data.description;
 
-        // Reasons
+        document.getElementById("roleMetricsChips").innerHTML = `
+          <span class="chip found">Combined Fit: ${data.combined_fit_score ?? data.score}%</span>
+          <span class="chip">Keyword Coverage: ${data.score}%</span>
+          <span class="chip">TF-IDF: ${data.tfidf_similarity ?? 0}%</span>
+          <span class="chip">Semantic: ${data.semantic_similarity ?? 0}%</span>
+        `;
+
         const reasonsList = document.getElementById("reasonsList");
         reasonsList.innerHTML = "";
-        data.reasons.forEach(r => {
+        (data.reasons || []).forEach((r) => {
           const li = document.createElement("li");
-          li.textContent = "✔ " + r;
+          li.textContent = r;
           reasonsList.appendChild(li);
         });
 
-        // Missing skill tags
         const tags = document.getElementById("missingTags");
         tags.innerHTML = "";
-        data.missing_tags.forEach((tag, i) => {
+        (data.missing_tags || []).forEach((tag) => {
           const span = document.createElement("span");
-          span.className = "tag" + (i === 0 ? " warn" : "");
-          span.textContent = (i === 0 ? "⚠ " : "") + tag;
+          span.className = "chip missing";
+          span.textContent = tag;
           tags.appendChild(span);
         });
 
-        // Job listings
+        const allTable = document.getElementById("allRolesTable");
+        allTable.innerHTML = "";
+        (data.all_matches || []).forEach((m) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${escapeHtml(m.icon)} <b>${escapeHtml(m.role)}</b></td>
+            <td>${m.score}%</td>
+            <td>${m.tfidf_similarity ?? 0}%</td>
+            <td>${m.semantic_similarity ?? 0}%</td>
+            <td><b>${m.combined_fit_score ?? m.score}%</b></td>
+          `;
+          allTable.appendChild(tr);
+        });
+
+        document.getElementById("sampleNotice").textContent = data.sample_data_notice ||
+          "Sample profiles below are static illustrative examples, not live job postings.";
+
         const jobsList = document.getElementById("jobsList");
         jobsList.innerHTML = "";
-        data.sample_jobs.forEach(job => {
+        (data.sample_jobs || []).forEach((job) => {
           const div = document.createElement("div");
           div.className = "job-card";
-          const searchQuery = encodeURIComponent(job.title + " " + job.company + " careers");
+          const searchQuery = encodeURIComponent(job.search_query || `${job.title} jobs`);
           div.innerHTML = `
-        <h4>${job.title}</h4>
-        <p class="company">${job.company}</p>
-        <p>${job.location}</p>
-        <p>${job.type}</p>
-        <p class="muted">Posted ${job.posted}</p>
-        <button onclick="window.open('https://www.google.com/search?q=${searchQuery}', '_blank')">View Job</button>
-      `;
+            <h4>${escapeHtml(job.title)}</h4>
+            <p class="company">${escapeHtml(job.company)}</p>
+            <p>${escapeHtml(job.location)}</p>
+            <p class="muted">${escapeHtml(job.type)}</p>
+            <button type="button" onclick="window.open('https://www.linkedin.com/jobs/search/?keywords=${searchQuery}', '_blank', 'noopener')">
+              Search Live Jobs →
+            </button>
+          `;
           jobsList.appendChild(div);
         });
 
-        // AI Insight
-        const topMissing = data.missing_tags.slice(0, 2).join(" or ");
-        document.getElementById("roleInsight").innerHTML =
-          `🤖 <b>AI Insight:</b> Incorporating missing keywords and highlighting a project related to ${topMissing} will increase your ATS compatibility for this role.`;
-
-        // Show content
-        document.getElementById("loading").style.display = "none";
+        loadingEl.style.display = "none";
         document.getElementById("content").style.display = "";
-
       } catch (err) {
-        document.getElementById("loading").textContent = "⚠ Failed to load data. Check server connection.";
+        renderEmptyState(loadingEl, "Connection Error", "Failed to load recommended roles.");
       }
     }
 
