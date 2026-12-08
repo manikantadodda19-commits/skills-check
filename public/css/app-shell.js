@@ -19,12 +19,24 @@
       <div class="empty-state">
         <h3>${window.escapeHtml(title)}</h3>
         <p>${window.escapeHtml(message)}</p>
+        <p id="ephemeralStorageHint" class="muted" style="display:none; font-size:12.5px; color:#fde68a; margin-bottom:16px;"></p>
         <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
           <a href="page.html" class="btn-primary">Upload Resume</a>
           <a href="history.html" class="btn-secondary">View Saved History</a>
         </div>
       </div>
     `;
+    fetch("/api/health")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((h) => {
+        const hint = document.getElementById("ephemeralStorageHint");
+        if (hint && h && h.storage_persistent === false) {
+          hint.style.display = "block";
+          hint.textContent =
+            "Server notice: Ephemeral /tmp storage is active because DATABASE_URL is not configured. Add a PostgreSQL/Supabase DATABASE_URL in Vercel Environment Variables so sessions persist across all serverless routes.";
+        }
+      })
+      .catch(() => {});
   };
 
   window.downloadPdfReport = function () {

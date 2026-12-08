@@ -60,13 +60,15 @@ def _connect_pg8000(database_url):
     sslmode = (query.get("sslmode", [""])[0] or "").lower()
 
     ssl_context = None
-    if sslmode in ("require", "verify-ca", "verify-full") or (
-        parsed.hostname and "supabase" in parsed.hostname
-    ):
+    hostname = parsed.hostname or "localhost"
+    if sslmode == "disable":
+        ssl_context = None
+    elif sslmode in ("verify-ca", "verify-full"):
         ssl_context = ssl.create_default_context()
-        if sslmode == "require":
-            ssl_context.check_hostname = False
-            ssl_context.verify_mode = ssl.CERT_NONE
+    elif sslmode == "require" or hostname not in ("localhost", "127.0.0.1", "::1"):
+        ssl_context = ssl.create_default_context()
+        ssl_context.check_hostname = False
+        ssl_context.verify_mode = ssl.CERT_NONE
 
     return pg8000.dbapi.connect(
         user=urllib.parse.unquote(parsed.username or ""),
@@ -164,13 +166,16 @@ def init_db():
                     sql_script = fh.read()
                 for stmt in [s.strip() for s in sql_script.split(";") if s.strip()]:
                     cur.execute(stmt)
-                cur.execute(
-                    _adapt_sql(
-                        "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
-                        backend,
-                    ),
-                    (filename, utc_now_iso()),
-                )
+                if backend == "postgresql":
+                    cur.execute(
+                        "INSERT INTO schema_migrations (version, applied_at) VALUES (%s, %s) ON CONFLICT (version) DO NOTHING",
+                        (filename, utc_now_iso()),
+                    )
+                else:
+                    cur.execute(
+                        "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+                        (filename, utc_now_iso()),
+                    )
 
 
 # ============================================================
