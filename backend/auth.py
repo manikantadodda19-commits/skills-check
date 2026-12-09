@@ -130,18 +130,23 @@ def get_current_user():
     return db.get_user_by_session_token(hash_token(token))
 
 
+def _is_https_request():
+    """Return True when the current request arrived over HTTPS (direct or proxied)."""
+    if request.is_secure:
+        return True
+    proto = (request.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
+    return proto == "https"
+
+
 def set_auth_cookie(response, raw_token):
     """Attach HTTP-only auth session cookie to response."""
-    is_prod = os.environ.get("FLASK_ENV") == "production" or bool(
-        os.environ.get("VERCEL")
-    )
     response.set_cookie(
         SESSION_COOKIE_NAME,
         raw_token,
         max_age=SESSION_TTL_DAYS * 86400,
         httponly=True,
         samesite="Lax",
-        secure=is_prod,
+        secure=_is_https_request(),
         path="/",
     )
     return response
@@ -155,16 +160,13 @@ def clear_auth_cookie(response):
 
 def set_guest_cookie(response, raw_guest_token):
     """Attach HTTP-only guest cookie for anonymous analysis protection."""
-    is_prod = os.environ.get("FLASK_ENV") == "production" or bool(
-        os.environ.get("VERCEL")
-    )
     response.set_cookie(
         GUEST_COOKIE_NAME,
         raw_guest_token,
         max_age=7 * 86400,
         httponly=True,
         samesite="Lax",
-        secure=is_prod,
+        secure=_is_https_request(),
         path="/",
     )
     return response
