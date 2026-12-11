@@ -264,6 +264,14 @@
           bar.style.width = "100%";
           localStorage.setItem("session_id", data.session_id);
           localStorage.setItem("jobRole", jobRole.value);
+          if (data.ephemeral_cache) {
+            try {
+              sessionStorage.setItem(
+                "ephemeral_cache_" + data.session_id,
+                JSON.stringify(data.ephemeral_cache)
+              );
+            } catch (_e) {}
+          }
           window.location.href = "page3.html";
         } else {
           warning.textContent = "⚠ " + (data.error || "Upload failed. Please try again.");

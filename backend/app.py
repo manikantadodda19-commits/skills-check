@@ -7,6 +7,7 @@ persistent analysis history, and downloadable PDF reports.
 import os
 import smtplib
 import sys
+import tempfile
 import uuid
 from email.message import EmailMessage
 
@@ -63,7 +64,7 @@ allowed_origins = [o.strip() for o in raw_origins.split(",") if o.strip()]
 CORS(app, resources={r"/*": {"origins": allowed_origins}}, supports_credentials=True)
 
 UPLOAD_FOLDER = (
-    os.path.join("/tmp", "uploads")
+    os.path.join(tempfile.gettempdir(), "uploads")
     if os.environ.get("VERCEL")
     else os.path.join(PROJECT_ROOT, "tmp", "uploads")
 )
@@ -426,7 +427,8 @@ def upload_resume():
             raw_guest_token = auth.extract_guest_token() or auth.generate_token()
             guest_token_hash = auth.hash_token(raw_guest_token)
 
-        db.save_analysis(
+        storage_cfg = db.get_storage_config()
+        created_at = db.save_analysis(
             analysis_id=session_id,
             filename=safe_name,
             file_type=ext.lstrip(".").upper(),
@@ -454,7 +456,25 @@ def upload_resume():
             "ats_score": analysis["ats_score"],
             "has_job_description": bool(analysis["jd_match"].get("has_job_description")),
             "saved_to_history": bool(user),
+            "storage_persistent": storage_cfg["persistent"],
         }
+        if not storage_cfg["persistent"]:
+            record_like = {
+                "id": session_id,
+                "filename": safe_name,
+                "job_role": job_role,
+                "created_at": created_at,
+                "result": analysis,
+            }
+            payload["ephemeral_cache"] = {
+                "/api/resume-summary": _build_resume_summary_payload(record_like),
+                "/api/ats-analysis": _build_ats_analysis_payload(record_like),
+                "/api/recommended-roles": analysis["recommended_role"],
+                "/api/suggested-courses": {"courses": analysis["courses"]},
+                "/api/learning-roadmap": analysis["learning_roadmap"],
+                "/api/job-match": _build_job_match_payload(record_like),
+            }
+
         resp = make_response(jsonify(payload))
         if raw_guest_token:
             auth.set_guest_cookie(resp, raw_guest_token)
@@ -473,6 +493,84 @@ def upload_resume():
                     pass
 
 
+def _build_job_match_payload(record):
+    """Build JSON-serializable JD match payload from an analysis record."""
+    result = record["result"]
+    return {
+        "session_id": record["id"],
+        "job_role": record["job_role"],
+        "filename": record["filename"],
+        "jd_match": result.get("jd_match", {"has_job_description": False}),
+        "improvement_suggestions": result.get("improvement_suggestions", {}),
+    }
+
+
+def _build_resume_summary_payload(record):
+    """Build JSON-serializable resume summary payload from an analysis record."""
+    session = record["result"]
+    comparison = session["skill_comparison"]
+    parsed = session["parsed_data"]
+    return {
+        "session_id": record["id"],
+        "filename": record["filename"],
+        "job_role": record["job_role"],
+        "created_at": record["created_at"],
+        "profile": comparison["profile"],
+        "experience_level": comparison["experience_level"],
+        "strengths": comparison["strengths"],
+        "weaknesses": comparison["weaknesses"],
+        "strengths_list": comparison.get("strengths_list", []),
+        "weaknesses_list": comparison.get("weaknesses_list", []),
+        "technical": comparison["technical"],
+        "soft": comparison["soft"],
+        "projects": comparison["projects"],
+        "found_technical": parsed["found_technical"],
+        "found_soft": parsed["found_soft"],
+        "missing_technical": parsed["missing_technical"],
+        "missing_soft": parsed["missing_soft"],
+        "extra_skills": parsed.get("extra_skills", []),
+        "sections_detected": parsed.get("sections_detected", []),
+        "structure": parsed.get("structure", {}),
+        "improvement_suggestions": session.get("improvement_suggestions", {}),
+        "nlp_scores": session.get("nlp_scores", {}),
+    }
+
+
+def _build_ats_analysis_payload(record):
+    """Build JSON-serializable ATS & NLP analysis payload from an analysis record."""
+    session = record["result"]
+    ats_score = session["ats_score"]
+    if ats_score >= 75:
+        match_label = "Strong Keyword Coverage"
+    elif ats_score >= 50:
+        match_label = "Moderate Keyword Coverage"
+    else:
+        match_label = "Low Keyword Coverage"
+
+    return {
+        "session_id": record["id"],
+        "filename": record["filename"],
+        "job_role": record["job_role"],
+        "ats_score": ats_score,
+        "skills_match_percentage": session.get("skills_match_percentage", ats_score),
+        "match_label": match_label,
+        "ats_disclaimer": session.get("ats_disclaimer", ""),
+        "nlp_scores": session.get("nlp_scores", {}),
+        "jd_match": session.get("jd_match", {"has_job_description": False}),
+        "risk_assessment": session["risk_assessment"],
+        "section_scores": session["section_scores"],
+        "formatting_recommendations": session.get("formatting_recommendations", []),
+        "strengths_list": session["skill_comparison"].get("strengths_list", []),
+        "weaknesses_list": session["skill_comparison"].get("weaknesses_list", []),
+        "keyword_density": session["keyword_density"],
+        "missing_keywords": session["missing_keywords"],
+        "role_matches": session["role_matches"],
+        "simulator": session["simulator"],
+        "improvement_suggestions": session.get("improvement_suggestions", {}),
+        "ai_insight": session["ai_insight"],
+    }
+
+
 @app.route("/api/job-match", methods=["GET", "POST"])
 def api_job_match():
     """
@@ -484,14 +582,7 @@ def api_job_match():
         record, err_resp = auth.get_authorized_analysis(session_id)
         if err_resp:
             return err_resp
-        result = record["result"]
-        return jsonify({
-            "session_id": session_id,
-            "job_role": record["job_role"],
-            "filename": record["filename"],
-            "jd_match": result.get("jd_match", {"has_job_description": False}),
-            "improvement_suggestions": result.get("improvement_suggestions", {}),
-        })
+        return jsonify(_build_job_match_payload(record))
 
     # POST: run JD comparison on stored resume
     if request.content_type and "multipart/form-data" in request.content_type:
@@ -565,35 +656,7 @@ def api_resume_summary():
     record, err_resp = auth.get_authorized_analysis(request.args.get("session_id"))
     if err_resp:
         return err_resp
-
-    session = record["result"]
-    comparison = session["skill_comparison"]
-    parsed = session["parsed_data"]
-
-    return jsonify({
-        "session_id": record["id"],
-        "filename": record["filename"],
-        "job_role": record["job_role"],
-        "created_at": record["created_at"],
-        "profile": comparison["profile"],
-        "experience_level": comparison["experience_level"],
-        "strengths": comparison["strengths"],
-        "weaknesses": comparison["weaknesses"],
-        "strengths_list": comparison.get("strengths_list", []),
-        "weaknesses_list": comparison.get("weaknesses_list", []),
-        "technical": comparison["technical"],
-        "soft": comparison["soft"],
-        "projects": comparison["projects"],
-        "found_technical": parsed["found_technical"],
-        "found_soft": parsed["found_soft"],
-        "missing_technical": parsed["missing_technical"],
-        "missing_soft": parsed["missing_soft"],
-        "extra_skills": parsed.get("extra_skills", []),
-        "sections_detected": parsed.get("sections_detected", []),
-        "structure": parsed.get("structure", {}),
-        "improvement_suggestions": session.get("improvement_suggestions", {}),
-        "nlp_scores": session.get("nlp_scores", {}),
-    })
+    return jsonify(_build_resume_summary_payload(record))
 
 
 @app.route("/api/ats-analysis")
@@ -602,38 +665,7 @@ def api_ats_analysis():
     record, err_resp = auth.get_authorized_analysis(request.args.get("session_id"))
     if err_resp:
         return err_resp
-
-    session = record["result"]
-    ats_score = session["ats_score"]
-    if ats_score >= 75:
-        match_label = "Strong Keyword Coverage"
-    elif ats_score >= 50:
-        match_label = "Moderate Keyword Coverage"
-    else:
-        match_label = "Low Keyword Coverage"
-
-    return jsonify({
-        "session_id": record["id"],
-        "filename": record["filename"],
-        "job_role": record["job_role"],
-        "ats_score": ats_score,
-        "skills_match_percentage": session.get("skills_match_percentage", ats_score),
-        "match_label": match_label,
-        "ats_disclaimer": session.get("ats_disclaimer", ""),
-        "nlp_scores": session.get("nlp_scores", {}),
-        "jd_match": session.get("jd_match", {"has_job_description": False}),
-        "risk_assessment": session["risk_assessment"],
-        "section_scores": session["section_scores"],
-        "formatting_recommendations": session.get("formatting_recommendations", []),
-        "strengths_list": session["skill_comparison"].get("strengths_list", []),
-        "weaknesses_list": session["skill_comparison"].get("weaknesses_list", []),
-        "keyword_density": session["keyword_density"],
-        "missing_keywords": session["missing_keywords"],
-        "role_matches": session["role_matches"],
-        "simulator": session["simulator"],
-        "improvement_suggestions": session.get("improvement_suggestions", {}),
-        "ai_insight": session["ai_insight"],
-    })
+    return jsonify(_build_ats_analysis_payload(record))
 
 
 @app.route("/api/recommended-roles")

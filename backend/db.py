@@ -7,6 +7,7 @@ import json
 import os
 import sqlite3
 import ssl
+import tempfile
 import urllib.parse
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -38,7 +39,7 @@ def get_storage_config():
         # Vercel /tmp is ephemeral across cold starts; DATABASE_URL should be set in production.
         return {
             "backend": "sqlite",
-            "path": os.path.join("/tmp", "skills_check.db"),
+            "path": os.path.join(tempfile.gettempdir(), "skills_check.db"),
             "persistent": False,
         }
 

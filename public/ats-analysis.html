@@ -168,12 +168,10 @@
       }
 
       try {
-        const res = await fetch(`/api/ats-analysis?session_id=${encodeURIComponent(sessionId)}`, {
-          credentials: "same-origin"
-        });
-        const data = await res.json();
+        const result = await fetchSessionData("/api/ats-analysis", sessionId);
+        const data = result.data;
 
-        if (!res.ok || data.error) {
+        if (!result.ok || data.error) {
           renderEmptyState(loadingEl, "Session Unavailable", data.error || "Please upload a resume to start a new analysis.");
           return;
         }

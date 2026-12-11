@@ -474,3 +474,32 @@ def test_preferences_and_frontend_routes_and_vercel_entry(client):
 
     assert vercel_app is not None
 
+
+def test_vercel_ephemeral_fallback_payload(tmp_path, monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("SQLITE_DB_PATH", raising=False)
+
+    import app as flask_app
+    import db
+
+    flask_app._DB_INITIALIZED = False
+    db.init_db()
+    flask_app.app.config["TESTING"] = True
+    c = flask_app.app.test_client()
+
+    res = _upload_sample_pdf(c)
+    assert res.status_code == 200
+    body = res.get_json()
+    assert body["storage_persistent"] is False
+    cache = body.get("ephemeral_cache", {})
+    for ep in (
+        "/api/resume-summary",
+        "/api/ats-analysis",
+        "/api/recommended-roles",
+        "/api/suggested-courses",
+        "/api/learning-roadmap",
+        "/api/job-match",
+    ):
+        assert ep in cache
+

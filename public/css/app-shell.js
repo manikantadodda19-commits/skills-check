@@ -39,6 +39,48 @@
       .catch(() => {});
   };
 
+  window.fetchSessionData = async function (endpoint, sessionId) {
+    const cacheKey = "ephemeral_cache_" + sessionId;
+    let res;
+    let data = null;
+    try {
+      res = await fetch(`${endpoint}?session_id=${encodeURIComponent(sessionId)}`, {
+        credentials: "same-origin"
+      });
+      data = await res.json();
+    } catch (e) {
+      res = null;
+    }
+
+    if (res && res.ok && data && !data.error) {
+      // Refresh browser-tab fallback cache if one was initialized on an ephemeral host
+      const existingRaw = sessionStorage.getItem(cacheKey);
+      if (existingRaw) {
+        try {
+          const parsed = JSON.parse(existingRaw);
+          parsed[endpoint] = data;
+          sessionStorage.setItem(cacheKey, JSON.stringify(parsed));
+        } catch (_e) {}
+      }
+      return { ok: true, data: data, fromCache: false };
+    }
+
+    if ((!res || res.status === 404) && sessionStorage.getItem(cacheKey)) {
+      try {
+        const cached = JSON.parse(sessionStorage.getItem(cacheKey));
+        if (cached && cached[endpoint]) {
+          return { ok: true, data: cached[endpoint], fromCache: true };
+        }
+      } catch (_e) {}
+    }
+
+    return {
+      ok: false,
+      data: data || { error: "Failed to load data. Check server connection." },
+      fromCache: false,
+    };
+  };
+
   window.downloadPdfReport = function () {
     const sessionId = localStorage.getItem("session_id");
     if (!sessionId) {
